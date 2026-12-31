@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/settings_store.dart';
 import '../services/auth_service.dart';
 import '../services/bluetooth_service.dart';
+import '../services/cloud_service.dart';
 import '../services/demo_mode.dart';
 import '../services/notification_service.dart';
 import '../services/risk_engine.dart';
@@ -22,8 +23,9 @@ class MonitorController extends ChangeNotifier {
   final DemoDataGenerator _demo = DemoDataGenerator();
 
   final AuthApi auth;
+  final CloudService cloud;
 
-  MonitorController(this.settings, this.auth);
+  MonitorController(this.settings, this.auth) : cloud = CloudService(settings);
 
   /// Sign out and return to the login screen.
   Future<void> signOut() async {
@@ -182,6 +184,7 @@ class MonitorController extends ChangeNotifier {
     currentReading = stored;
     currentAssessment = assessment;
     await _db.insertReading(stored);
+    unawaited(cloud.upload(stored));
     await _handleAlerts(assessment);
     notifyListeners();
   }

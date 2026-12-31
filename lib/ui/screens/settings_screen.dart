@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart' as m show Text;
 import '../../core/l10n.dart';
 
@@ -6,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../main.dart';
 import '../../services/demo_mode.dart';
+import '../../services/monthly_report.dart';
 import '../../services/risk_engine.dart';
 import '../../state/monitor_controller.dart';
 import '../widgets/gradient_card.dart';
@@ -49,6 +51,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _TogglesCard(controller: c),
               const SizedBox(height: 12),
               _DemoCard(controller: c),
+              const SizedBox(height: 12),
+              const _CloudCard(),
+              const SizedBox(height: 12),
+              const _ReportsCard(),
               const SizedBox(height: 12),
               _EmergencyCard(controller: c),
               const SizedBox(height: 12),
@@ -619,3 +625,189 @@ InputDecoration _inputDecoration(BuildContext context, String hint) =>
         borderSide: const BorderSide(color: AppColors.cardBorder),
       ),
     );
+
+class _CloudCard extends StatefulWidget {
+  const _CloudCard();
+
+  @override
+  State<_CloudCard> createState() => _CloudCardState();
+}
+
+class _CloudCardState extends State<_CloudCard> {
+  TextEditingController? _place;
+  bool _busy = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _place?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final s = c.settings;
+    _place ??= TextEditingController(text: s.placeName);
+    final linked = s.cloudDeviceKey.isNotEmpty;
+
+    return GradientCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CardTitle(
+              icon: Icons.cloud_outlined, title: 'Cloud monitoring'),
+          const SizedBox(height: 6),
+          const Text(
+            'Send readings from this phone to the web dashboard to follow several places at once.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _place,
+            decoration: const InputDecoration(
+              labelText: 'Place name',
+              hintText: 'Home, workshop, warehouse...',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: (value) => s.setPlaceName(value),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _link(c),
+                  icon: const Icon(Icons.link, size: 16),
+                  label: Text(linked ? 'Re-register this phone' : 'Add this phone as a place',
+                      style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+          if (linked) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.cloudEnabled,
+              onChanged: (value) async {
+                await s.setCloudEnabled(value);
+                c.notify();
+                setState(() {});
+              },
+              title: const Text('Send readings to the dashboard',
+                  style: TextStyle(fontSize: 13)),
+              subtitle: Text(
+                'Device key: ${s.cloudDeviceKey.substring(0, 8)}...',
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ),
+          ],
+          if (_message != null) ...[
+            const SizedBox(height: 8),
+            Text(_message!,
+                style: const TextStyle(fontSize: 12, color: AppColors.cyan)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _link(MonitorController c) async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final ok = await c.cloud.register(_place?.text ?? '');
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _message = ok
+          ? 'This phone is now linked. Readings will appear on the dashboard.'
+          : (c.cloud.lastError ?? 'Could not link this phone.');
+    });
+  }
+}
+
+class _ReportsCard extends StatefulWidget {
+  const _ReportsCard();
+
+  @override
+  State<_ReportsCard> createState() => _ReportsCardState();
+}
+
+class _ReportsCardState extends State<_ReportsCard> {
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppScope.of(context);
+    final label = DateFormat('MMMM yyyy').format(_month);
+    return GradientCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CardTitle(
+              icon: Icons.picture_as_pdf_outlined, title: 'Monthly report'),
+          const SizedBox(height: 6),
+          const Text(
+            'A PDF with the summary, the daily breakdown and every incident recorded in the selected month.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
+                icon: const Icon(Icons.chevron_left),
+                tooltip: 'Previous month',
+              ),
+              Expanded(
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              IconButton(
+                onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+                icon: const Icon(Icons.chevron_right),
+                tooltip: 'Next month',
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => _export(c),
+              icon: const Icon(Icons.ios_share, size: 16),
+              label: Text(_busy ? 'Building PDF...' : 'Export monthly report',
+                  style: const TextStyle(fontSize: 12.5)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _export(MonitorController c) async {
+    setState(() => _busy = true);
+    try {
+      final place = c.settings.placeName.trim();
+      await MonthlyReport.share(
+        month: _month,
+        place: place.isEmpty ? 'Smart Guardian AI' : place,
+        language: c.languageCode,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not build the report. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+}

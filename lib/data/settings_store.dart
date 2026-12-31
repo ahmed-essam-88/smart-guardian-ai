@@ -16,6 +16,11 @@ class SettingsStore {
   static const _kSosMessage = 'sos_message';
   static const _kShareLocation = 'share_location';
   static const _kLanguage = 'language';
+  static const _kPlaceName = 'cloud_place_name';
+  static const _kCloudEnabled = 'cloud_enabled';
+  static const _kCloudUrl = 'cloud_url';
+  static const _kCloudDeviceId = 'cloud_device_id';
+  static const _kCloudDeviceKey = 'cloud_device_key';
 
   final SharedPreferences _prefs;
   SettingsStore(this._prefs);
@@ -79,4 +84,24 @@ class SettingsStore {
   /// 'ar', 'en', or null = not chosen yet (English).
   String? get language => _prefs.getString(_kLanguage);
   Future<void> setLanguage(String v) => _prefs.setString(_kLanguage, v);
+
+  /// Name shown for this phone on the web dashboard.
+  String get placeName => _prefs.getString(_kPlaceName) ?? '';
+  Future<void> setPlaceName(String v) => _prefs.setString(_kPlaceName, v);
+
+  /// Sends readings to the dashboard when true and the phone is registered.
+  bool get cloudEnabled => _prefs.getBool(_kCloudEnabled) ?? false;
+  Future<void> setCloudEnabled(bool v) => _prefs.setBool(_kCloudEnabled, v);
+
+  /// Optional override for the dashboard address.
+  String get cloudUrl => _prefs.getString(_kCloudUrl) ?? '';
+  Future<void> setCloudUrl(String v) => _prefs.setString(_kCloudUrl, v);
+
+  String get cloudDeviceId => _prefs.getString(_kCloudDeviceId) ?? '';
+  String get cloudDeviceKey => _prefs.getString(_kCloudDeviceKey) ?? '';
+
+  Future<void> setCloudDevice(String id, String key) async {
+    await _prefs.setString(_kCloudDeviceId, id);
+    await _prefs.setString(_kCloudDeviceKey, key);
+  }
 }
