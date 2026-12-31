@@ -21,6 +21,8 @@ class SettingsStore {
   static const _kCloudUrl = 'cloud_url';
   static const _kCloudDeviceId = 'cloud_device_id';
   static const _kCloudDeviceKey = 'cloud_device_key';
+  static const _kAlertTopic = 'alert_topic';
+  static const _kAlertEnabled = 'alert_enabled';
 
   final SharedPreferences _prefs;
   SettingsStore(this._prefs);
@@ -99,6 +101,13 @@ class SettingsStore {
 
   String get cloudDeviceId => _prefs.getString(_kCloudDeviceId) ?? '';
   String get cloudDeviceKey => _prefs.getString(_kCloudDeviceKey) ?? '';
+
+  /// Alert channel this phone listens to for remote risk alerts.
+  String get alertTopic => _prefs.getString(_kAlertTopic) ?? '';
+  Future<void> setAlertTopic(String v) => _prefs.setString(_kAlertTopic, v);
+
+  bool get alertEnabled => _prefs.getBool(_kAlertEnabled) ?? false;
+  Future<void> setAlertEnabled(bool v) => _prefs.setBool(_kAlertEnabled, v);
 
   Future<void> setCloudDevice(String id, String key) async {
     await _prefs.setString(_kCloudDeviceId, id);

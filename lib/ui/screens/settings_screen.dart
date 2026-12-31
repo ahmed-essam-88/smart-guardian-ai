@@ -6,6 +6,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../data/app_database.dart';
 import '../../main.dart';
+import '../../services/alert_service.dart';
 import '../../services/demo_mode.dart';
 import '../../services/monthly_report.dart';
 import '../../services/risk_engine.dart';
@@ -703,6 +704,17 @@ class _CloudCardState extends State<_CloudCard> {
                 style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: s.alertEnabled,
+              onChanged: (value) => _toggleAlerts(c, value),
+              title: const Text('Alerts when the app is closed',
+                  style: TextStyle(fontSize: 13)),
+              subtitle: const Text(
+                'Keeps a light connection open so risk alerts from the dashboard reach this phone.',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ),
           ],
           if (_message != null) ...[
             const SizedBox(height: 8),
@@ -712,6 +724,32 @@ class _CloudCardState extends State<_CloudCard> {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleAlerts(MonitorController c, bool value) async {
+    final s = c.settings;
+    final alerts = AlertService();
+    if (value) {
+      if (s.alertTopic.isEmpty) {
+        setState(() => _message = 'Add this phone as a place first.');
+        return;
+      }
+      final started = await alerts.start(s.alertTopic);
+      await s.setAlertEnabled(started);
+      c.notify();
+      if (!mounted) return;
+      setState(() {
+        _message = started
+            ? 'Alerts are on for this phone.'
+            : 'Android refused to start the alert listener.';
+      });
+      return;
+    }
+    await alerts.stop();
+    await s.setAlertEnabled(false);
+    c.notify();
+    if (!mounted) return;
+    setState(() => _message = 'Alerts are off.');
   }
 
   Future<void> _link(MonitorController c) async {

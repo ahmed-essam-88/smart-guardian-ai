@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/settings_store.dart';
 import '../services/auth_service.dart';
 import '../services/bluetooth_service.dart';
+import '../services/alert_service.dart';
 import '../services/cloud_service.dart';
 import '../services/demo_mode.dart';
 import '../services/notification_service.dart';
@@ -71,6 +72,13 @@ class MonitorController extends ChangeNotifier {
 
   Future<void> init() async {
     await _notifications.ensureChannel();
+    if (settings.alertEnabled && settings.alertTopic.isNotEmpty) {
+      try {
+        await AlertService().start(settings.alertTopic);
+      } catch (_) {
+        // The listener restarts the next time settings are opened.
+      }
+    }
     if (settings.demoMode) {
       await setDemoMode(true, persist: false);
     }
@@ -273,6 +281,9 @@ class MonitorController extends ChangeNotifier {
   Future<void> resetToDefaults() async {
     await setDemoMode(false, persist: false);
     await disconnect();
+    try {
+      await AlertService().stop();
+    } catch (_) {}
     await settings.resetAll();
     await _db.clearReadings();
     await _db.clearAlerts();

@@ -54,6 +54,8 @@ class CloudService {
         (data['id'] ?? '').toString(),
         (data['key'] ?? '').toString(),
       );
+      final topic = (data['topic'] ?? '').toString();
+      if (topic.isNotEmpty) await settings.setAlertTopic(topic);
       await settings.setCloudEnabled(true);
       lastError = null;
       return true;

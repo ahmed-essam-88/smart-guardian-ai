@@ -108,6 +108,33 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, "smart_guardian/alerts").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val topic = call.argument<String>("topic")
+                    if (topic.isNullOrBlank()) {
+                        result.success(false)
+                    } else {
+                        try {
+                            AlertService.start(this, topic)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                }
+                "stop" -> {
+                    try {
+                        AlertService.stop(this)
+                    } catch (e: Exception) {
+                    }
+                    result.success(null)
+                }
+                "isRunning" -> result.success(AlertService.isRunning)
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, "smart_guardian/notifications").setMethodCallHandler { call, result ->
             when (call.method) {
                 "ensureChannel" -> { ensureChannel(); result.success(null) }
